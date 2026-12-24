@@ -56,8 +56,12 @@ jobs:
     needs: build
     steps:
     - uses: actions/checkout@v4
+    - name: Setup .NET SDK
+      uses: actions/setup-dotnet@v4
+      with:
+        dotnet-version: ${{ env.DOTNET_CORE_VERSION }}
     - name: Install EF Core tools
-      run: dotnet tool install --global dotnet-ef
+      run: dotnet tool install --global dotnet-ef --version 9.0.*
     - name: Azure Login
       uses: azure/login@v2
       with:
@@ -175,8 +179,12 @@ jobs:
     needs: [build, run-gui-tests-staging]
     steps:
     - uses: actions/checkout@v4
+    - name: Setup .NET SDK
+      uses: actions/setup-dotnet@v4
+      with:
+        dotnet-version: ${{ env.DOTNET_CORE_VERSION }}
     - name: Install EF Core tools
-      run: dotnet tool install --global dotnet-ef
+      run: dotnet tool install --global dotnet-ef --version 9.0.*
     - name: Azure Login
       uses: azure/login@v2
       with:
