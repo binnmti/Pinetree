@@ -137,7 +137,6 @@
                         <div class="markdown-toolbar">
                             <MarkdownToolbar CanUndo="@CanUndo"
                                              CanRedo="@CanRedo"
-                                             IsTry="@IsTry"
                                              ViewMode="@ViewMode"
                                              CopyIconState="@_copyIconState"
                                              CurrentGuid="@Current.Guid"
@@ -154,7 +153,6 @@
                                              OnInsertGrid="@InsertGrid"
                                              OnInsertLine="@InsertLine"
                                              OnInsertEmoji="@InsertEmoji"
-                                             OnAutoInsertEmoji="@AutoInsertEmoji"
                                              OnSetViewMode="@HandleSetViewMode"
                                              OnCopyDocumentId="@CopyDocumentId"
                                              OnFontSettingsChanged="@OnFontSettingsChanged" />
@@ -1288,151 +1286,11 @@
         StateHasChanged();
     }
 
-    private async Task AutoInsertEmoji()
-    {
-        // Only available in Edit mode, not in Playground/Try mode
-        if (IsTry)
-        {
-            return;
-        }
-        try
-        {
-            var selection = await _jsModule.InvokeAsync<TextSelection>("getTextAreaSelection", TextAreaRef);
-            if (selection.Start == selection.End) return; // No selection
-
-            var selectedText = selection.Text;
-            if (string.IsNullOrWhiteSpace(selectedText)) return;
-            // Call server API to get emoji suggestion
-            var requestBody = new { Text = selectedText };
-            var response = await HttpClient.PostAsJsonAsync("/api/aiemoji/suggest", requestBody); if (response.IsSuccessStatusCode)
-            {
-                var result = await response.Content.ReadFromJsonAsync<SuggestEmojiResponse>();
-                var suggestedEmoji = result?.Emoji;
-
-                if (!string.IsNullOrEmpty(suggestedEmoji))
-                {
-                    // Check if selected text starts with markdown symbols (# or -)
-                    var modifiedText = GetEmojiInsertedText(selectedText, suggestedEmoji);
-                    await _jsModule.InvokeAsync<bool>("replaceTextAreaSelection", TextAreaRef, modifiedText);
-                    var content = await JS.GetTextAreaValueAsync();
-                    UpdateContent(content);
-                }
-            }
-            else if (response.StatusCode == System.Net.HttpStatusCode.TooManyRequests)
-            {
-                // Handle rate limit error with detailed message
-                var errorMessage = await response.Content.ReadAsStringAsync();
-                await JS.InvokeVoidAsync("alert", errorMessage);
-            }
-            else
-            {
-                // Handle other HTTP errors
-                var errorMessage = await response.Content.ReadAsStringAsync();
-                await JS.InvokeVoidAsync("alert", $"AI Emoji feature is temporarily unavailable: {errorMessage}");
-            }
-        }
-        catch (HttpRequestException httpEx)
-        {
-            await JS.InvokeVoidAsync("alert", "AI Emoji feature is currently unavailable due to network issues. Please check your connection and try again in a few moments.");
-            Console.WriteLine($"Auto emoji HTTP error: {httpEx.Message}");
-        }
-        catch (TaskCanceledException)
-        {
-            await JS.InvokeVoidAsync("alert", "AI Emoji request timed out. The service may be busy. Please try again in a few moments.");
-        }
-        catch (Exception ex)
-        {
-            await JS.InvokeVoidAsync("alert", "AI Emoji feature encountered an unexpected error. Please try again in a few moments.");
-            Console.WriteLine($"Auto emoji error: {ex.Message}");
-        }
-    }
-
-    private string GetEmojiInsertedText(string selectedText, string emoji)
-    {
-        // Trim the text to handle leading/trailing whitespace
-        var trimmedText = selectedText.TrimStart();
-
-        // Check if the text starts with markdown symbols
-        if (IsMarkdownSymbolStart(trimmedText))
-        {
-            var insertPosition = GetEmojiInsertPosition(trimmedText);
-            if (insertPosition > 0)
-            {
-                // Insert emoji after the symbol and space(s)
-                var prefix = trimmedText.Substring(0, insertPosition);
-                var suffix = trimmedText.Substring(insertPosition);
-                return selectedText.Substring(0, selectedText.Length - trimmedText.Length) +
-                       prefix + emoji + " " + suffix;
-            }
-        }
-
-        // Default behavior: insert emoji at the beginning
-        return emoji + " " + selectedText;
-    }
-
-    private bool IsMarkdownSymbolStart(string text)
-    {
-        if (string.IsNullOrEmpty(text)) return false;
-
-        // Check for various markdown patterns
-        return text.StartsWith("#") ||           // Heading
-               text.StartsWith("-") ||           // Bullet list or checkbox
-               text.StartsWith("- [ ]") ||       // Checkbox (unchecked)
-               text.StartsWith("- [x]") ||       // Checkbox (checked)
-               text.StartsWith("- [X]") ||       // Checkbox (checked, uppercase)
-               System.Text.RegularExpressions.Regex.IsMatch(text, @"^\d+\."); // Numbered list
-    }
-
-    private int GetEmojiInsertPosition(string text)
-    {
-        // Handle checkbox patterns first (more specific)
-        if (text.StartsWith("- [ ]") || text.StartsWith("- [x]") || text.StartsWith("- [X]"))
-        {
-            var afterCheckbox = text.StartsWith("- [ ]") ? 5 : 5; // "- [ ]" or "- [x]" length
-            // Skip any spaces after the checkbox
-            while (afterCheckbox < text.Length && text[afterCheckbox] == ' ')
-            {
-                afterCheckbox++;
-            }
-            return afterCheckbox;
-        }
-
-        // Handle numbered list (e.g., "1. ", "12. ")
-        var numberedListMatch = System.Text.RegularExpressions.Regex.Match(text, @"^(\d+\.\s*)");
-        if (numberedListMatch.Success)
-        {
-            return numberedListMatch.Length;
-        }
-
-        // Handle simple bullet list or heading
-        if (text.StartsWith("#") || text.StartsWith("-"))
-        {
-            var symbolIndex = text.StartsWith("#") ? text.IndexOf('#') : text.IndexOf('-');
-            if (symbolIndex >= 0)
-            {
-                var afterSymbol = symbolIndex + 1;
-                // Skip any spaces after the symbol
-                while (afterSymbol < text.Length && text[afterSymbol] == ' ')
-                {
-                    afterSymbol++;
-                }
-                return afterSymbol;
-            }
-        }
-
-        return 0;
-    }
-
     private void OnFontSettingsChanged((string FontFamily, int FontSize) settings)
     {
         _currentFontFamily = settings.FontFamily;
         _currentFontSize = settings.FontSize;
         StateHasChanged();
-    }
-
-    public class SuggestEmojiResponse
-    {
-        public string Emoji { get; set; } = string.Empty;
     }
 
     // Data transfer objects for JavaScript interop

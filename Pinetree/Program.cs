@@ -43,7 +43,6 @@ builder.Services.AddScoped<BlobStorageService>(provider =>
     var encryptionService = provider.GetService<IEncryptionService>(); // Optional service
     return new BlobStorageService(configuration, dbContext, userManager, encryptionService);
 });
-builder.Services.AddSingleton<AIEmojiWithRateLimitService>();
 builder.Services.AddScoped<LocalizationService>();
 builder.Services.AddScoped<IEncryptionService, EncryptionService>();
 builder.Services.AddScoped<VersionService>();

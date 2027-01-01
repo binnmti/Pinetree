@@ -87,14 +87,6 @@
             <button type="button" class="btn btn-sm btn-outline-success" title="Insert Emoji" @onclick="() => OnInsertEmoji.InvokeAsync()">
                 <i class="bi bi-emoji-smile"></i> Emoji
             </button>
-            @if (!IsTry)
-            {
-                <button type="button" class="btn btn-sm btn-outline-primary" title="Auto Insert Emoji (AI)" @onclick="() => OnAutoInsertEmoji.InvokeAsync()">
-                    <i class="bi bi-robot"></i> AI Emoji
-                </button>
-                <i class="bi bi-question-circle ms-1 p-1 text-body" data-bs-toggle="tooltip" data-bs-placement="top" data-bs-html="true" data-bs-custom-class="custom-tooltip"
-                   title="<strong>AI Emoji Feature</strong><br>Select text and click the AI Emoji button to automatically suggest the most suitable emoji for your content.<br><br>Rate limits apply to prevent abuse. Please wait a moment if you reach the limit."></i>
-            }
         </div>
         <div class="btn-group me-2" role="group" aria-label="Font">
             <FontSettings OnFontSettingsChanged="(settings) => OnFontSettingsChanged.InvokeAsync(settings)" />
@@ -128,7 +120,6 @@
 @code {
     [Parameter] public bool CanUndo { get; set; }
     [Parameter] public bool CanRedo { get; set; }
-    [Parameter] public bool IsTry { get; set; }
     [Parameter] public string ViewMode { get; set; } = "split";
     [Parameter] public bool CopyIconState { get; set; }
     [Parameter] public Guid CurrentGuid { get; set; }
@@ -146,7 +137,6 @@
     [Parameter] public EventCallback OnInsertGrid { get; set; }
     [Parameter] public EventCallback OnInsertLine { get; set; }
     [Parameter] public EventCallback OnInsertEmoji { get; set; }
-    [Parameter] public EventCallback OnAutoInsertEmoji { get; set; }
     [Parameter] public EventCallback<string> OnSetViewMode { get; set; }
     [Parameter] public EventCallback OnCopyDocumentId { get; set; }
     [Parameter] public EventCallback<(string FontFamily, int FontSize)> OnFontSettingsChanged { get; set; }
